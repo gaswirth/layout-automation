@@ -51,9 +51,25 @@ $windows = Get-Process | Where-Object {
     $r = New-Object RECT
     [WinAPI]::GetWindowRect($_.MainWindowHandle, [ref]$r) | Out-Null
     
+    $w = $r.Right - $r.Left
+    $h = $r.Bottom - $r.Top
+    $centerX = $r.Left + ($w / 2)
+    $centerY = $r.Top + ($h / 2)
+    
+    # Find monitor based on window center point (catches multi-zone windows)
     $mon = $selected | Where-Object {
-        $r.Left -ge $_.Bounds.X -and $r.Left -lt ($_.Bounds.X + $_.Bounds.Width) -and
-        $r.Top -ge $_.Bounds.Y -and $r.Top -lt ($_.Bounds.Y + $_.Bounds.Height)
+        $centerX -ge $_.Bounds.X -and $centerX -lt ($_.Bounds.X + $_.Bounds.Width) -and
+        $centerY -ge $_.Bounds.Y -and $centerY -lt ($_.Bounds.Y + $_.Bounds.Height)
+    }
+    
+    # Fallback: check if window intersects with any monitor
+    if (-not $mon) {
+        $mon = $selected | Where-Object {
+            $r.Left -lt ($_.Bounds.X + $_.Bounds.Width) -and
+            $r.Right -gt $_.Bounds.X -and
+            $r.Top -lt ($_.Bounds.Y + $_.Bounds.Height) -and
+            $r.Bottom -gt $_.Bounds.Y
+        } | Select-Object -First 1
     }
     
     if ($mon) {
@@ -63,8 +79,8 @@ $windows = Get-Process | Where-Object {
             Exe = $_.Path
             X = $r.Left
             Y = $r.Top
-            W = $r.Right - $r.Left
-            H = $r.Bottom - $r.Top
+            W = $w
+            H = $h
         }
     }
 }
